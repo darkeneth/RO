@@ -58,7 +58,7 @@
                 }
             }, true);
 
-            // 4. Sanitizador Global Anti-XSS
+            // 4. Sanitizadores Globales Anti-XSS (HTML, Atributos JS y URLs)
             window.escHtml = function(str) {
                 return String(str ?? '')
                     .replace(/&/g, '&amp;')
@@ -66,6 +66,19 @@
                     .replace(/>/g, '&gt;')
                     .replace(/"/g, '&quot;')
                     .replace(/'/g, '&#39;');
+            };
+
+            window.escJsAttr = function(str) {
+                return window.escHtml(String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+            };
+
+            window.sanitizarUrlSegura = function(url) {
+                const s = String(url ?? '').trim();
+                if (!s) return '';
+                if (/^(https:\/\/|data:image\/(png|jpeg|jpg|webp|gif);base64,|blob:|\.\/)/i.test(s)) {
+                    return s.replace(/["'()<>]/g, '');
+                }
+                return '';
             };
 
             // 5. Limpieza total de caché local sensible (conserva el fondo público de portada)
@@ -301,7 +314,7 @@
         <!-- ========================================== -->
         <section id="heroLandingTop" class="relative min-h-[calc(100vh-69px)] w-full shrink-0 flex flex-col justify-between bg-cover bg-center" style="background-image: url('https://images.unsplash.com/photo-1541888086925-eb90b8fcc5c1?q=80&w=2070&auto=format&fit=crop');">
             <script>
-                const fondoGuardado = localStorage.getItem('s10_landing_bg');
+                const fondoGuardado = window.sanitizarUrlSegura(localStorage.getItem('s10_landing_bg'));
                 if (fondoGuardado) document.getElementById('heroLandingTop').style.backgroundImage = `url('${fondoGuardado}')`;
             </script>
 
@@ -988,7 +1001,7 @@
                                         <span id="placeholderLogoEmpresaAjustes" class="text-[11px] font-bold text-slate-400 text-center">Sin logo subido</span>
                                     </div>
                                     <div>
-                                        <input type="file" id="inputLogoEmpresaPPT" accept="image/png, image/jpeg, image/jpg, image/webp, image/svg+xml" class="text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:font-bold file:bg-amber-100 file:text-amber-900 hover:file:bg-amber-200 cursor-pointer">
+                                        <input type="file" id="inputLogoEmpresaPPT" accept="image/png, image/jpeg, image/jpg, image/webp" class="text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:font-bold file:bg-amber-100 file:text-amber-900 hover:file:bg-amber-200 cursor-pointer">
                                         <span class="block text-[11px] text-slate-400 mt-1.5">Recomendado: PNG horizontal con fondo transparente.</span>
                                     </div>
                                 </div>
@@ -4009,7 +4022,13 @@
             );
         };
 
-        window.renderizarDashboardGerencia = function() {
+        window._timerRenderGerencia = null;
+        window.renderizarDashboardGerencia = function(inmediato = false) {
+            if (!inmediato) {
+                clearTimeout(window._timerRenderGerencia);
+                window._timerRenderGerencia = setTimeout(() => window.renderizarDashboardGerencia(true), 80);
+                return;
+            }
             const lista = Object.values(window._gerenciaObrasMap || {}).sort((a, b) => a.nombre.localeCompare(b.nombre));
             const fmtS = (n) => 'S/ ' + (Number(n) || 0).toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -4652,10 +4671,10 @@
                                 <div class="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center group-hover:bg-emerald-600 group-hover:text-white transition-colors duration-300 shadow-2xs">
                                     <i class="fa-solid fa-helmet-safety text-2xl"></i>
                                 </div>
-                                <span class="text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">5 herramientas</span>
+                                <span class="text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">6 herramientas</span>
                             </div>
                             <h3 class="text-xl font-black text-slate-900 mb-2 tracking-tight">Producción</h3>
-                            <p class="text-slate-500 text-xs sm:text-sm leading-relaxed">Tareo, Personal y Cuadrillas, Lookahead & PPC, Cronograma e ISP.</p>
+                            <p class="text-slate-500 text-xs sm:text-sm leading-relaxed">Tareo, Personal y Cuadrillas, Dimensionamiento / Circuito Fiel, Lookahead & PPC, Cronograma e ISP.</p>
                         </div>
                         <div class="mt-6 pt-3.5 border-t border-slate-100 flex items-center justify-end text-[11px]">
                             <span class="font-black text-emerald-600 flex items-center gap-1.5 tracking-wider">INGRESAR <i class="fa-solid fa-arrow-right transition-transform duration-300 group-hover:translate-x-1"></i></span>
@@ -7179,40 +7198,50 @@
                     window.cambiarVistaPresupuesto('resumen');
                 };
 
-                window.renderizarVistaApuEspecialidad = function(espKey) {
+                window.renderizarVistaApuEspecialidad = function(espKey, soloFiltrarResultados = false) {
                     const cont = document.getElementById('vistaTablaApuEspecialidad');
                     const ppto = window.presupuestoObraActual;
                     const esp = ppto?.apusPorEspecialidad?.[espKey];
                     if (!cont || !esp) return;
 
-                    const q = (document.getElementById('buscadorApuEspecialidad')?.value || '').toLowerCase().trim();
+                    // Si la cabecera de esta especialidad aún no existe, se crea 1 sola vez (mantiene el cursor intacto al escribir)
+                    if (!soloFiltrarResultados || cont.getAttribute('data-apu-key') !== espKey || !document.getElementById('cuerpoResultadosApuEsp')) {
+                        cont.setAttribute('data-apu-key', espKey);
+                        cont.innerHTML = `
+                            <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                                <div class="flex items-center gap-3 flex-wrap">
+                                    <span class="px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-[10px] font-black uppercase tracking-wider">${window.escHtml(esp.titulo)}</span>
+                                    <span class="text-xs font-mono text-slate-500"><i class="fa-solid fa-file-excel text-emerald-600 mr-1"></i>${window.escHtml(esp.archivoOrigen || '')}</span>
+                                    <span id="contadorPartidasApuEsp" class="text-xs font-bold text-slate-600">• ${(esp.partidas || []).length} partidas</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <div class="relative">
+                                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+                                        <input type="text" id="buscadorApuEspecialidad" oninput="window.renderizarVistaApuEspecialidad('${window.escJsAttr ? window.escJsAttr(espKey) : espKey}', true)" placeholder="Buscar ítem o partida APU..." class="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-purple-500 w-64">
+                                    </div>
+                                    <button type="button" onclick="window.eliminarEspecialidadApuPpto('${window.escJsAttr ? window.escJsAttr(espKey) : espKey}')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[10px] font-black uppercase tracking-wider cursor-pointer transition">
+                                        <i class="fa-solid fa-trash-can mr-1"></i> Eliminar APU
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="cuerpoResultadosApuEsp"></div>
+                        `;
+                    }
+
+                    const cuerpo = document.getElementById('cuerpoResultadosApuEsp');
+                    const qRaw = document.getElementById('buscadorApuEspecialidad')?.value || '';
+                    const q = qRaw.toLowerCase().trim();
                     const partidas = (esp.partidas || []).filter(pt =>
                         !q || `${pt.item} ${pt.desc} ${pt.subppto}`.toLowerCase().includes(q)
                     );
 
+                    const lblCount = document.getElementById('contadorPartidasApuEsp');
+                    if (lblCount) lblCount.textContent = `• ${partidas.length} partidas`;
+
                     const fmt = (n, d = 2) => Number(n || 0).toLocaleString('es-PE', { minimumFractionDigits: d, maximumFractionDigits: d });
 
-                    const headerHtml = `
-                        <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                            <div class="flex items-center gap-3 flex-wrap">
-                                <span class="px-3 py-1 rounded-full bg-purple-100 text-purple-800 text-[10px] font-black uppercase tracking-wider">${window.escHtml(esp.titulo)}</span>
-                                <span class="text-xs font-mono text-slate-500"><i class="fa-solid fa-file-excel text-emerald-600 mr-1"></i>${window.escHtml(esp.archivoOrigen || '')}</span>
-                                <span class="text-xs font-bold text-slate-600">• ${partidas.length} partidas</span>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <div class="relative">
-                                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
-                                    <input type="text" id="buscadorApuEspecialidad" value="${window.escHtml(q)}" oninput="window.renderizarVistaApuEspecialidad('${espKey}')" placeholder="Buscar ítem o partida APU..." class="pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-purple-500 w-64">
-                                </div>
-                                <button type="button" onclick="window.eliminarEspecialidadApuPpto('${espKey}')" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 text-[10px] font-black uppercase tracking-wider cursor-pointer transition">
-                                    <i class="fa-solid fa-trash-can mr-1"></i> Eliminar APU
-                                </button>
-                            </div>
-                        </div>
-                    `;
-
                     if (partidas.length === 0) {
-                        cont.innerHTML = headerHtml + '<div class="p-10 text-center text-slate-400 italic text-xs">No se encontraron partidas APU con ese filtro.</div>';
+                        cuerpo.innerHTML = '<div class="p-10 text-center text-slate-400 italic text-xs">No se encontraron partidas APU con ese filtro.</div>';
                         return;
                     }
 
@@ -7269,7 +7298,7 @@
                         `;
                     }).join('');
 
-                    cont.innerHTML = headerHtml + `
+                    cuerpo.innerHTML = `
                         <div class="overflow-x-auto max-h-[68vh] custom-scrollbar">
                             <div class="min-w-[820px]">
                                 <div class="sticky top-0 z-10 bg-slate-100 border-b-2 border-slate-300 px-4 py-2.5 grid grid-cols-12 gap-2 text-[10px] font-black uppercase text-slate-700 tracking-wider">
@@ -16028,15 +16057,17 @@
                     await window.guardarDataLookaheadNube(true);
                 };
 
-                window.actualizarCeldaDiaLkh = async function(actId, subId, fechaIso, textoVal) {
+                window.actualizarCeldaDiaLkh = async function(actId, subId, fechaIso, textoVal, inputEl = null) {
                     const act = window._lkhState.filas.find(x => x.id === actId && x.tipo === 'ACTIVIDAD');
                     const sub = act?.subfilas?.find(s => s.id === subId);
                     if (!sub) return;
                     if (!sub.celdas) sub.celdas = {};
 
                     const txt = String(textoVal || '').trim();
+                    const td = inputEl ? inputEl.closest('td') : null;
                     if (!txt) {
                         delete sub.celdas[fechaIso];
+                        if (td) td.style.backgroundColor = '';
                     } else {
                         const prevColor = sub.celdas[fechaIso]?.color;
                         const colorAplicar = prevColor !== undefined ? prevColor : (window._lkhState.colorActivoPincel || '#FEF08A');
@@ -16044,8 +16075,8 @@
                             texto: txt,
                             color: colorAplicar
                         };
+                        if (td && colorAplicar) td.style.backgroundColor = colorAplicar;
                     }
-                    window.renderizarTodoLookahead();
                     await window.guardarDataLookaheadNube(true);
                 };
 
@@ -20160,9 +20191,9 @@
                                 lobby.classList.add('hidden');
                                 lobby.style.display = '';
                             }
-                            ['moduloProyectoRO', 'moduloProyectoTareos', 'moduloProyectoRDI', 'moduloProyectoCronograma'].forEach(id => {
+                            TODOS_LOS_MODULOS.forEach(id => {
                                 const el = document.getElementById(id);
-                                if (el) { el.classList.add('hidden'); el.style.display = ''; }
+                                if (el && id !== 'moduloProyectoContratos') { el.classList.add('hidden'); el.style.display = 'none'; }
                             });
                             if (modContratos) {
                                 modContratos.classList.remove('hidden');
@@ -20249,9 +20280,9 @@
                                 lobby.classList.add('hidden');
                                 lobby.style.display = '';
                             }
-                            ['moduloProyectoRO', 'moduloProyectoTareos', 'moduloProyectoRDI', 'moduloProyectoCronograma', 'moduloProyectoContratos', 'moduloProyectoPresupuesto', 'moduloProyectoAdicionales'].forEach(id => {
+                            TODOS_LOS_MODULOS.forEach(id => {
                                 const el = document.getElementById(id);
-                                if (el) { el.classList.add('hidden'); el.style.display = 'none'; }
+                                if (el && id !== 'moduloProyectoISP') { el.classList.add('hidden'); el.style.display = 'none'; }
                             });
                             const modIsp = document.getElementById('moduloProyectoISP');
                             if (modIsp) {
@@ -27200,12 +27231,14 @@ window.iniciarNuevoReporte = function() {
                 let userData = {
                     email: email,
                     nombre: user.displayName,
-                    rol: rolDefinitivo,
                     ultimoAcceso: new Date().toISOString()
                 };
 
-                if (!userSnap.exists()) {
-                    userData.proyectosAsignados = isRoot ? ['TODOS'] : [];
+                if (isRoot) {
+                    userData.rol = 'root';
+                } else if (!userSnap.exists()) {
+                    userData.rol = 'user';
+                    userData.proyectosAsignados = [];
                 }
 
                 await window.fsSetDoc(userRef, userData, { merge: true });
@@ -27376,70 +27409,124 @@ window.iniciarNuevoReporte = function() {
             document.getElementById('modalAjustes').classList.add('hidden');
         };
 
-        // Función Maestra: Sube la foto y guarda el proyecto
+        window.generarVersionesPortadaProyecto = function(file) {
+            return new Promise((resolve) => {
+                const objUrl = URL.createObjectURL(file);
+                const img = new Image();
+                const safetyTimer = setTimeout(() => {
+                    try { URL.revokeObjectURL(objUrl); } catch (e) {}
+                    resolve({ thumbBlob: file, hqBlob: file, fallbackDataUrl: '' });
+                }, 6000);
+
+                img.onload = async () => {
+                    clearTimeout(safetyTimer);
+                    try { URL.revokeObjectURL(objUrl); } catch (e) {}
+                    const renderCanvas = (maxW, quality) => new Promise((res) => {
+                        let w = img.naturalWidth || img.width || 640;
+                        let h = img.naturalHeight || img.height || 480;
+                        if (w > maxW || h > maxW) {
+                            if (w > h) { h = Math.round((h * maxW) / w); w = maxW; }
+                            else { w = Math.round((w * maxW) / h); h = maxW; }
+                        }
+                        const c = document.createElement('canvas');
+                        c.width = w;
+                        c.height = h;
+                        const ctx = c.getContext('2d');
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
+                        ctx.drawImage(img, 0, 0, w, h);
+                        const dataUrl = c.toDataURL('image/jpeg', quality);
+                        if (c.toBlob) {
+                            c.toBlob(b => res({ blob: b || file, dataUrl }), 'image/jpeg', quality);
+                        } else {
+                            res({ blob: file, dataUrl });
+                        }
+                    });
+
+                    const thumbRes = await renderCanvas(640, 0.76);
+                    const hqRes = file.size <= 5 * 1024 * 1024
+                        ? { blob: file, dataUrl: thumbRes.dataUrl }
+                        : await renderCanvas(1920, 0.88);
+                    resolve({
+                        thumbBlob: thumbRes.blob,
+                        hqBlob: hqRes.blob,
+                        fallbackDataUrl: thumbRes.dataUrl
+                    });
+                };
+
+                img.onerror = () => {
+                    clearTimeout(safetyTimer);
+                    try { URL.revokeObjectURL(objUrl); } catch (e) {}
+                    resolve({ thumbBlob: file, hqBlob: file, fallbackDataUrl: '' });
+                };
+                img.src = objUrl;
+            });
+        };
+
+        // Función Maestra: Sube la foto (con respaldo automático si Storage falla) y guarda el proyecto
         window.guardarNuevoProyecto = async function() {
-            const nombre = document.getElementById('nuevoNombreProyecto').value.trim().toUpperCase();
+            const inpNombre = document.getElementById('nuevoNombreProyecto');
+            const rawNombre = (inpNombre?.value || '').replace(/[\/\\#?]/g, '-').replace(/^\.+|\.+$/g, '').trim().toUpperCase();
             const logoInput = document.getElementById('nuevoLogoProyecto');
             const btn = document.getElementById('btnGuardarProyecto');
 
-            if (!nombre) {
+            if (!rawNombre) {
                 alert("⚠️ Por favor, ingresa un nombre para el proyecto.");
+                inpNombre?.focus();
                 return;
             }
 
-            btn.textContent = "⏳ Subiendo...";
-            btn.disabled = true;
+            if (!window.firebaseDb || !window.fsDoc || !window.fsSetDoc) {
+                alert("⚠️ Todavía conectando con Firebase. Espera 2 segundos y vuelve a hacer clic en Guardar Proyecto.");
+                return;
+            }
+
+            const htmlOriginalBtn = btn ? btn.innerHTML : 'Guardar Proyecto';
+            if (btn) {
+                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Guardando...';
+                btn.disabled = true;
+            }
 
             try {
-                let logoUrl = "";
+                let logoUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(rawNombre)}&background=1e293b&color=fff&size=256`;
+                let logoThumbUrl = logoUrl;
 
-                let logoThumbUrl = "";
-                window.generarVersionesPortadaProyecto = (file) => new Promise((resolve) => {
-                    const objUrl = URL.createObjectURL(file);
-                    const img = new Image();
-                    img.onload = async () => {
-                        URL.revokeObjectURL(objUrl);
-                        const renderBlob = (maxW, quality) => new Promise((res) => {
-                            let w = img.naturalWidth || img.width;
-                            let h = img.naturalHeight || img.height;
-                            if (w > maxW || h > maxW) {
-                                if (w > h) { h = Math.round((h * maxW) / w); w = maxW; }
-                                else { w = Math.round((w * maxW) / h); h = maxW; }
-                            }
-                            const c = document.createElement('canvas');
-                            c.width = w; c.height = h;
-                            const ctx = c.getContext('2d');
-                            ctx.imageSmoothingEnabled = true;
-                            ctx.imageSmoothingQuality = 'high';
-                            ctx.drawImage(img, 0, 0, w, h);
-                            c.toBlob(b => res(b || file), 'image/jpeg', quality);
-                        });
-                        const thumbBlob = await renderBlob(640, 0.78);
-                        const hqBlob = file.size <= 6 * 1024 * 1024 ? file : await renderBlob(2200, 0.92);
-                        resolve({ thumbBlob, hqBlob });
-                    };
-                    img.onerror = () => { URL.revokeObjectURL(objUrl); resolve({ thumbBlob: file, hqBlob: file }); };
-                    img.src = objUrl;
-                });
-
-                // 1. Si el Root seleccionó una imagen, subimos versión HQ (PPT) y versión ligera (Lobby)
-                if (logoInput.files.length > 0) {
+                // 1. Si seleccionó imagen: intenta Storage con timeout de 12s; si Storage la rechaza, usa DataURL optimizado
+                if (logoInput && logoInput.files && logoInput.files.length > 0) {
                     const archivo = logoInput.files[0];
-                    const { thumbBlob, hqBlob } = await window.generarVersionesPortadaProyecto(archivo);
-                    const ts = Date.now();
-                    const storageRef = window.fsRef(window.firebaseStorage, `logos/${nombre}_${ts}_${archivo.name}`);
-                    const thumbRef = window.fsRef(window.firebaseStorage, `logos/${nombre}_${ts}_thumb.jpg`);
-                    await Promise.all([
-                        window.fsUploadBytes(storageRef, hqBlob),
-                        window.fsUploadBytes(thumbRef, thumbBlob)
-                    ]);
-                    [logoUrl, logoThumbUrl] = await Promise.all([
-                        window.fsGetDownloadURL(storageRef),
-                        window.fsGetDownloadURL(thumbRef)
-                    ]);
-                } else {
-                    // Si no sube logo, le generamos uno automático con sus iniciales
-                    logoUrl = `https://ui-avatars.com/api/?name=${nombre}&background=random&color=fff&size=150`;
+                    const { thumbBlob, hqBlob, fallbackDataUrl } = await window.generarVersionesPortadaProyecto(archivo);
+
+                    if (window.firebaseStorage && window.fsRef && window.fsUploadBytes && window.fsGetDownloadURL) {
+                        try {
+                            const ts = Date.now();
+                            const safeFileName = String(archivo.name || 'portada.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
+                            const storageRef = window.fsRef(window.firebaseStorage, `logos/${rawNombre}_${ts}_${safeFileName}`);
+                            const thumbRef = window.fsRef(window.firebaseStorage, `logos/${rawNombre}_${ts}_thumb.jpg`);
+
+                            const subidaConTimeout = Promise.all([
+                                window.fsUploadBytes(storageRef, hqBlob),
+                                window.fsUploadBytes(thumbRef, thumbBlob)
+                            ]);
+                            await Promise.race([
+                                subidaConTimeout,
+                                new Promise((_, rej) => setTimeout(() => rej(new Error('STORAGE_TIMEOUT')), 12000))
+                            ]);
+
+                            [logoUrl, logoThumbUrl] = await Promise.all([
+                                window.fsGetDownloadURL(storageRef),
+                                window.fsGetDownloadURL(thumbRef)
+                            ]);
+                        } catch (storageErr) {
+                            console.warn("Aviso: Storage bloqueó o demoró la imagen; usando respaldo optimizado en Firestore:", storageErr);
+                            if (fallbackDataUrl && fallbackDataUrl.length < 700000) {
+                                logoUrl = fallbackDataUrl;
+                                logoThumbUrl = fallbackDataUrl;
+                            }
+                        }
+                    } else if (fallbackDataUrl && fallbackDataUrl.length < 700000) {
+                        logoUrl = fallbackDataUrl;
+                        logoThumbUrl = fallbackDataUrl;
+                    }
                 }
 
                 const fichaTecnica = {
@@ -27451,34 +27538,49 @@ window.iniciarNuevoReporte = function() {
                     plazoMeses: (document.getElementById('nuevoPlazoProyecto')?.value || '').trim()
                 };
 
-                // 2. Guardamos el proyecto y su Ficha Técnica en la Base de Datos
-                const docRef = window.fsDoc(window.firebaseDb, "proyectos", nombre);
-                await window.fsSetDoc(docRef, {
-                    nombre: nombre,
+                const nuevoProyPayload = {
+                    nombre: rawNombre,
                     logo: logoUrl,
                     logoThumb: logoThumbUrl || logoUrl,
                     fichaTecnica,
                     fechaCreacion: new Date().toISOString()
-                }, { merge: true });
+                };
 
-                alert(`✅ ¡El proyecto ${nombre} y su ficha técnica se guardaron con éxito!`);
-                
-                // Limpiar formulario
-                document.getElementById('nuevoNombreProyecto').value = '';
-                if (document.getElementById('nuevoUbicacionProyecto')) document.getElementById('nuevoUbicacionProyecto').value = '';
-                if (document.getElementById('nuevoPisosProyecto')) document.getElementById('nuevoPisosProyecto').value = '';
-                if (document.getElementById('nuevoSotanosProyecto')) document.getElementById('nuevoSotanosProyecto').value = '';
-                if (document.getElementById('nuevoAreaTerrenoProyecto')) document.getElementById('nuevoAreaTerrenoProyecto').value = '';
-                if (document.getElementById('nuevoAreaTechadaProyecto')) document.getElementById('nuevoAreaTechadaProyecto').value = '';
-                if (document.getElementById('nuevoPlazoProyecto')) document.getElementById('nuevoPlazoProyecto').value = '';
-                logoInput.value = '';
-                
+                // 2. Guardar documento del proyecto en Firestore
+                const docRef = window.fsDoc(window.firebaseDb, "proyectos", rawNombre);
+                await window.fsSetDoc(docRef, nuevoProyPayload, { merge: true });
+
+                // 3. Actualizar memoria inmediata, limpiar caché vieja del Lobby y refrescar pantallas
+                window.proyectosNube = window.proyectosNube || {};
+                window.proyectosNube[rawNombre] = { ...(window.proyectosNube[rawNombre] || {}), ...nuevoProyPayload };
+                const emailActual = window.firebaseAuth?.currentUser?.email?.toLowerCase();
+                if (emailActual) {
+                    try { localStorage.removeItem(`erp_proyectos_cache_${emailActual}`); } catch (e) {}
+                }
+                if (typeof window.cargarLobbyProyectos === 'function') {
+                    window.cargarLobbyProyectos();
+                }
+
+                // 4. Limpiar formulario
+                if (inpNombre) inpNombre.value = '';
+                ['nuevoUbicacionProyecto', 'nuevoPisosProyecto', 'nuevoSotanosProyecto', 'nuevoAreaTerrenoProyecto', 'nuevoAreaTechadaProyecto', 'nuevoPlazoProyecto'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.value = '';
+                });
+                if (logoInput) logoInput.value = '';
+
+                alert(`✅ ¡El proyecto "${rawNombre}" y su ficha técnica se guardaron con éxito!`);
             } catch (error) {
-                console.error("Error al guardar:", error);
-                alert("❌ Hubo un error al guardar el proyecto. Revisa la consola.");
+                console.error("Error detallado al guardar proyecto:", error);
+                const detalle = error?.code === 'permission-denied'
+                    ? 'Permiso denegado en Firestore Rules (verifica que tu correo tenga permiso de escritura en la colección "proyectos").'
+                    : (error?.message || String(error));
+                alert(`❌ No se pudo guardar el proyecto:\n${detalle}`);
             } finally {
-                btn.textContent = "Guardar Proyecto";
-                btn.disabled = false;
+                if (btn) {
+                    btn.innerHTML = htmlOriginalBtn;
+                    btn.disabled = false;
+                }
             }
         };
         window._proyectoEditandoFicha = '';
