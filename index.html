@@ -31110,6 +31110,62 @@ window.iniciarNuevoReporte = function() {
                     }
                 });
 
+                // ESCÁNER DE HORAS EXTRAS (Jornada diaria: 8.5h L-V, 5.5h Sáb -> primeras 2h/día al 60%, siguientes al 100%)
+                window.calcularReporteHorasExtrasDesdeCampo = function(datosCampo) {
+                    const jornadaPorDia = [8.5, 8.5, 8.5, 8.5, 8.5, 5.5];
+                    const resultado = [];
+                    Object.values(datosCampo || {}).forEach(trabajador => {
+                        const horasDia = [0, 0, 0, 0, 0, 0];
+                        Object.entries(trabajador.tareasDiarias || {}).forEach(([fechaHoja, tareas], indexHoja) => {
+                            const idxDia = obtenerIndiceDia(fechaHoja, indexHoja);
+                            if (idxDia >= 0 && idxDia < 6) {
+                                horasDia[idxDia] += (tareas || []).reduce((acc, t) => acc + (parseFloat(t.hours) || 0), 0);
+                            }
+                        });
+
+                        const totalSem = Math.round(horasDia.reduce((a, b) => a + b, 0) * 100) / 100;
+                        const heDiaTotal = [0, 0, 0, 0, 0, 0];
+                        const heDia60 = [0, 0, 0, 0, 0, 0];
+                        const heDia100 = [0, 0, 0, 0, 0, 0];
+
+                        for (let d = 0; d < 6; d++) {
+                            const h = Math.round(horasDia[d] * 100) / 100;
+                            const jornadaDia = jornadaPorDia[d];
+                            const extraDia = Math.max(0, Math.round((h - jornadaDia) * 100) / 100);
+
+                            if (extraDia > 0) {
+                                const h60 = Math.min(2, extraDia);
+                                const h100 = Math.max(0, Math.round((extraDia - 2) * 100) / 100);
+                                heDiaTotal[d] = extraDia;
+                                heDia60[d] = h60;
+                                heDia100[d] = h100;
+                            }
+                        }
+
+                        const tot60 = Math.round(heDia60.reduce((a, b) => a + b, 0) * 100) / 100;
+                        const tot100 = Math.round(heDia100.reduce((a, b) => a + b, 0) * 100) / 100;
+                        const totHe = Math.round((tot60 + tot100) * 100) / 100;
+
+                        if (totHe > 0) {
+                            resultado.push({
+                                dni: trabajador.dni,
+                                nombre: trabajador.nombreOficial,
+                                horasDia,
+                                totalSem,
+                                heDiaTotal,
+                                heDia60,
+                                heDia100,
+                                tot60,
+                                tot100,
+                                totHe
+                            });
+                        }
+                    });
+                    return resultado.sort((a, b) => a.nombre.localeCompare(b.nombre));
+                };
+
+                window.reporteHorasExtras = window.calcularReporteHorasExtrasDesdeCampo(window.datosCampoProcesados);
+
                 // 🔥 PASO 6: Generar y mostrar el Panel de Resolución con BOTONES SIEMPRE ACTIVOS
                 zonaRes.innerHTML = ''; 
                 let htmlResolucion = '';
@@ -31117,6 +31173,7 @@ window.iniciarNuevoReporte = function() {
                 const totalWorkersUnknown = trabajadoresDesconocidos.length;
                 const totalNewActivities = nuevasActividades.length;
                 const totalFaltas = window.reporteFaltas.length;
+                const totalPersonasHE = window.reporteHorasExtras.length;
 
                 // Tarjetas
                 htmlResolucion += `
@@ -31196,9 +31253,10 @@ window.iniciarNuevoReporte = function() {
                     : `<button onclick="window.abrirModalActividades()" class="bg-indigo-900 hover:bg-indigo-800 text-white font-bold text-[10px] uppercase tracking-widest py-3 px-2 rounded-lg flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"><i class="fa-solid fa-list-check"></i> TAREAS (${Array.from(actividadesPresentes).filter(a => !window.traduccionPartidasTareo[a]).length})</button>`;
 
                 const btnFaltasStatus = totalFaltas > 0 ? 'cursor-pointer hover:bg-red-700' : 'cursor-not-allowed opacity-50';
+                const btnHeStatus = totalPersonasHE > 0 ? 'cursor-pointer hover:bg-orange-700' : 'cursor-not-allowed opacity-50';
 
                 htmlResolucion += `
-                    <div class="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-4 w-full">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 mb-4 w-full">
                         ${btnProyectoHTML}
                         ${btnConceptosHTML}
                         ${btnConveniosHTML}
@@ -31206,6 +31264,9 @@ window.iniciarNuevoReporte = function() {
                         ${btnTareasHTML}
                         <button onclick="if(${totalFaltas} > 0) window.abrirModalFaltas()" class="bg-red-600 text-white font-bold text-[10px] uppercase tracking-widest py-3 px-2 rounded-lg flex items-center justify-center gap-2 transition ${btnFaltasStatus} shadow-sm">
                             <i class="fa-solid fa-user-clock"></i> FALTAS (${totalFaltas})
+                        </button>
+                        <button onclick="if(${totalPersonasHE} > 0) window.abrirModalHorasExtras()" class="bg-orange-600 text-white font-bold text-[10px] uppercase tracking-widest py-3 px-2 rounded-lg flex items-center justify-center gap-2 transition ${btnHeStatus} shadow-sm">
+                            <i class="fa-solid fa-business-time"></i> HORAS EXTRA (${totalPersonasHE})
                         </button>
                     </div>
                 `;
@@ -32046,6 +32107,196 @@ window.iniciarNuevoReporte = function() {
         };
 
         // ==========================================
+        // REPORTE DE HORAS EXTRAS (60% Y 100% SOBRE 48H SEMANALES)
+        // ==========================================
+        window.calcularHorasExtrasDesdeFilasExportadas = function(filasExportar) {
+            const jornadaPorDia = [8.5, 8.5, 8.5, 8.5, 8.5, 5.5];
+            const porDni = new Map();
+            (filasExportar || []).forEach(w => {
+                const dni = String(w.dni || '').trim();
+                if (!dni) return;
+                if (!porDni.has(dni)) {
+                    porDni.set(dni, { dni, nombre: w.nombre || dni, horasDia: [0, 0, 0, 0, 0, 0] });
+                }
+                const reg = porDni.get(dni);
+                for (let d = 0; d < 6; d++) {
+                    const h = parseFloat(w.dias?.[d]?.horas) || 0;
+                    reg.horasDia[d] = Math.round((reg.horasDia[d] + h) * 100) / 100;
+                }
+            });
+
+            const lista = [];
+            porDni.forEach(reg => {
+                const totalSem = Math.round(reg.horasDia.reduce((a, b) => a + b, 0) * 100) / 100;
+                const heDiaTotal = [0, 0, 0, 0, 0, 0];
+                const heDia60 = [0, 0, 0, 0, 0, 0];
+                const heDia100 = [0, 0, 0, 0, 0, 0];
+
+                for (let d = 0; d < 6; d++) {
+                    const h = reg.horasDia[d];
+                    const jornadaDia = jornadaPorDia[d];
+                    const extraDia = Math.max(0, Math.round((h - jornadaDia) * 100) / 100);
+
+                    if (extraDia > 0) {
+                        const h60 = Math.min(2, extraDia);
+                        const h100 = Math.max(0, Math.round((extraDia - 2) * 100) / 100);
+                        heDiaTotal[d] = extraDia;
+                        heDia60[d] = h60;
+                        heDia100[d] = h100;
+                    }
+                }
+
+                const tot60 = Math.round(heDia60.reduce((a, b) => a + b, 0) * 100) / 100;
+                const tot100 = Math.round(heDia100.reduce((a, b) => a + b, 0) * 100) / 100;
+                const totHe = Math.round((tot60 + tot100) * 100) / 100;
+
+                if (totHe > 0) {
+                    lista.push({
+                        dni: reg.dni,
+                        nombre: reg.nombre,
+                        horasDia: reg.horasDia,
+                        totalSem,
+                        heDiaTotal,
+                        heDia60,
+                        heDia100,
+                        tot60,
+                        tot100,
+                        totHe
+                    });
+                }
+            });
+            return lista.sort((a, b) => a.nombre.localeCompare(b.nombre));
+        };
+
+        window.abrirModalHorasExtras = function() {
+            let modal = document.getElementById('modalHorasExtrasTareo');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'modalHorasExtrasTareo';
+                modal.className = 'fixed inset-0 bg-slate-900/80 z-50 flex items-center justify-center p-4';
+                document.body.appendChild(modal);
+            }
+
+            const lista = window.reporteHorasExtras || [];
+            const fmtH = (n) => (Number(n) || 0) > 0 ? Number(n).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1') + 'h' : '-';
+
+            let sumTotSem = 0, sumTot60 = 0, sumTot100 = 0, sumTotHe = 0;
+            const sumDias = [0, 0, 0, 0, 0, 0];
+
+            const filasHtml = lista.map(r => {
+                sumTotSem += r.totalSem;
+                sumTot60 += r.tot60;
+                sumTot100 += r.tot100;
+                sumTotHe += r.totHe;
+                for (let d = 0; d < 6; d++) sumDias[d] += (r.heDiaTotal?.[d] || 0);
+
+                const celdasDias = [0, 1, 2, 3, 4, 5].map(d => {
+                    const totD = r.heDiaTotal?.[d] || 0;
+                    const h60 = r.heDia60?.[d] || 0;
+                    const h100 = r.heDia100?.[d] || 0;
+                    if (totD <= 0) return `<td class="p-2.5 text-center font-mono text-slate-300">-</td>`;
+                    const subTag = h100 > 0
+                        ? `<span class="block text-[9px] font-bold text-rose-600">${h60}h(60%) + ${h100}h(100%)</span>`
+                        : `<span class="block text-[9px] font-bold text-amber-600">${h60}h (60%)</span>`;
+                    return `
+                        <td class="p-2 text-center font-mono bg-orange-50/50 border-x border-slate-100">
+                            <span class="font-black text-orange-800 text-xs">${fmtH(totD)}</span>
+                            ${subTag}
+                        </td>
+                    `;
+                }).join('');
+
+                return `
+                    <tr class="border-b border-slate-100 hover:bg-orange-50/40 transition text-xs">
+                        <td class="p-3 font-bold text-slate-800 sticky left-0 bg-white">${window.escHtml(r.nombre)}</td>
+                        <td class="p-3 text-slate-500 font-mono">${window.escHtml(r.dni)}</td>
+                        <td class="p-3 text-center font-mono font-bold text-slate-700 bg-slate-50">${fmtH(r.totalSem)}</td>
+                        ${celdasDias}
+                        <td class="p-3 text-center font-mono font-black text-amber-700 bg-amber-50/60">${fmtH(r.tot60)}</td>
+                        <td class="p-3 text-center font-mono font-black text-rose-700 bg-rose-50/60">${fmtH(r.tot100)}</td>
+                        <td class="p-3 text-center font-mono font-black text-orange-900 bg-orange-100/80 text-sm">${fmtH(r.totHe)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            modal.innerHTML = `
+                <div class="bg-white rounded-[24px] w-full max-w-6xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
+                    <div class="bg-orange-600 p-5 flex justify-between items-center text-white">
+                        <h3 class="font-extrabold tracking-widest uppercase flex items-center gap-2 text-sm">
+                            <i class="fa-solid fa-business-time"></i> Contador de Horas Extras (60% y 100%)
+                        </h3>
+                        <button onclick="document.getElementById('modalHorasExtrasTareo').classList.add('hidden')" class="hover:text-orange-200 transition text-xl cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div class="p-4 bg-orange-50/60 border-b border-orange-100 flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-xs text-slate-700">
+                            Cálculo sobre jornada ordinaria diaria (<strong>8.5 h</strong> de Lunes a Viernes y <strong>5.5 h</strong> Sábado): el excedente diario computa sus primeras <strong>2.0 h</strong> al <strong class="text-amber-700">60%</strong> y las siguientes al <strong class="text-rose-700">100%</strong>.
+                        </p>
+                        <span class="text-[11px] font-black uppercase bg-white border border-orange-200 text-orange-800 px-3 py-1 rounded-full">${lista.length} trabajadores con HE</span>
+                    </div>
+                    <div class="overflow-auto bg-white flex-1 custom-scrollbar">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-slate-900 text-white text-[10px] uppercase tracking-wider sticky top-0 z-10">
+                                <tr>
+                                    <th class="p-3 sticky left-0 bg-slate-900 z-20 min-w-[210px]">Trabajador Oficial S10</th>
+                                    <th class="p-3">DNI</th>
+                                    <th class="p-3 text-center bg-slate-800">Total Sem.</th>
+                                    <th class="p-3 text-center">HE Lun</th>
+                                    <th class="p-3 text-center">HE Mar</th>
+                                    <th class="p-3 text-center">HE Mié</th>
+                                    <th class="p-3 text-center">HE Jue</th>
+                                    <th class="p-3 text-center">HE Vie</th>
+                                    <th class="p-3 text-center">HE Sáb</th>
+                                    <th class="p-3 text-center bg-amber-900 text-amber-200">Total 60%</th>
+                                    <th class="p-3 text-center bg-rose-900 text-rose-200">Total 100%</th>
+                                    <th class="p-3 text-center bg-orange-700 text-white">Total HE</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${filasHtml || '<tr><td colspan="12" class="p-8 text-center text-xs text-slate-400 italic">Ningún trabajador superó las 48 horas semanales.</td></tr>'}
+                            </tbody>
+                            ${lista.length > 0 ? `
+                                <tfoot class="bg-slate-100 border-t-2 border-slate-300 font-black text-xs text-slate-900 sticky bottom-0">
+                                    <tr>
+                                        <td colspan="2" class="p-3 text-right uppercase tracking-wider">Totales Acumulados:</td>
+                                        <td class="p-3 text-center font-mono">${fmtH(Math.round(sumTotSem * 100) / 100)}</td>
+                                        ${sumDias.map(sd => `<td class="p-3 text-center font-mono text-orange-800">${fmtH(Math.round(sd * 100) / 100)}</td>`).join('')}
+                                        <td class="p-3 text-center font-mono text-amber-800">${fmtH(Math.round(sumTot60 * 100) / 100)}</td>
+                                        <td class="p-3 text-center font-mono text-rose-800">${fmtH(Math.round(sumTot100 * 100) / 100)}</td>
+                                        <td class="p-3 text-center font-mono text-orange-950 bg-orange-200">${fmtH(Math.round(sumTotHe * 100) / 100)}</td>
+                                    </tr>
+                                </tfoot>
+                            ` : ''}
+                        </table>
+                    </div>
+                    <div class="p-4 border-t border-slate-200 bg-slate-50 flex justify-end">
+                        <button onclick="window.descargarHorasExtrasCSV()" class="bg-slate-800 hover:bg-orange-600 text-white font-bold text-[11px] uppercase tracking-widest py-3 px-6 rounded-xl shadow transition-colors cursor-pointer flex items-center gap-2">
+                            <i class="fa-solid fa-file-csv text-base"></i> Descargar Horas Extras (Excel)
+                        </button>
+                    </div>
+                </div>
+            `;
+            modal.classList.remove('hidden');
+        };
+
+        window.descargarHorasExtrasCSV = function() {
+            let csvContent = "data:text/csv;charset=utf-8,%EF%BB%BF";
+            csvContent += "Trabajador Oficial,DNI,Total Horas Semana,HE Lunes,HE Martes,HE Miercoles,HE Jueves,HE Viernes,HE Sabado,Total HE 60%,Total HE 100%,Total HE Semana\n";
+
+            (window.reporteHorasExtras || []).forEach(r => {
+                const d = r.heDiaTotal || [0, 0, 0, 0, 0, 0];
+                csvContent += `"${r.nombre}","${r.dni}",${r.totalSem},${d[0]},${d[1]},${d[2]},${d[3]},${d[4]},${d[5]},${r.tot60},${r.tot100},${r.totHe}\n`;
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Horas_Extras_Semana_${window.semanaActualTareo || '00'}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        };
+
+        // ==========================================
         // VISTA PREVIA Y EXPORTACIÓN FINAL (ESTRUCTURA S10 COMPLETA)
         // ==========================================
         let datosListosParaExportar = [];
@@ -32191,7 +32442,8 @@ window.iniciarNuevoReporte = function() {
                     actividadesCrudas: Object.keys(actividadesCrudas).length > 0 ? actividadesCrudas : null,
                     archivoPadronUrl: padronUrl, 
                     nombreOriginalPadron: padronName,
-                    faltasRegistradas: window.reporteFaltas || [] 
+                    faltasRegistradas: window.reporteFaltas || [],
+                    horasExtrasRegistradas: window.reporteHorasExtras || []
                 };
 
                 const tareoRef = window.fsDoc(window.firebaseDb, `proyectos/${proyecto}/tareosGuardados/Semana_${semana}`);
@@ -32991,8 +33243,11 @@ window.iniciarNuevoReporte = function() {
                 if (lblRetorno) lblRetorno.textContent = 'Historial de Tareos';
                 if (lblSemana) lblSemana.textContent = `Semana ${window.semanaActualTareo}`;
                 
-                // 🔥 NUEVO: Recuperar el registro de faltas desde Firebase
+                // 🔥 NUEVO: Recuperar el registro de faltas y horas extras desde Firebase (o recalcular desde las filas)
                 window.reporteFaltas = snap.data().faltasRegistradas || [];
+                window.reporteHorasExtras = typeof window.calcularHorasExtrasDesdeFilasExportadas === 'function'
+                    ? window.calcularHorasExtrasDesdeFilasExportadas(datosListosParaExportar)
+                    : (snap.data().horasExtrasRegistradas || []);
 
                 const tbody = document.getElementById('tablaVistaPreviaTareo');
                 const theadLetras = document.getElementById('headLetrasExcel');
@@ -33075,12 +33330,16 @@ window.iniciarNuevoReporte = function() {
                 htmlTotales += `</tr>`;
                 tbody.innerHTML += htmlTotales;
 
-                // 🔥 BOTÓN HISTÓRICO DE FALTAS: Solo se muestra si hubo ausencias guardadas
+                // 🔥 BOTÓN HISTÓRICO DE FALTAS Y HORAS EXTRAS
                 let btnFaltasHTML = window.reporteFaltas && window.reporteFaltas.length > 0 
                     ? `<button onclick="window.abrirModalFaltas()" class="ml-4 bg-red-100 hover:bg-red-200 text-red-700 px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest border border-red-300 transition cursor-pointer shadow-sm"><i class="fa-solid fa-user-xmark mr-1"></i> Ver Faltas (${window.reporteFaltas.length})</button>`
                     : '';
 
-                document.getElementById('resumenVistaPrevia').innerHTML = `<span class="text-indigo-600">${datosListosParaExportar.length}</span> filas alineadas al S10 | <span class="text-emerald-600" id="totalHorasVisualResumen">${totalHorasGlobal}</span> horas totales ${btnFaltasHTML}`;
+                let btnHeHistHTML = window.reporteHorasExtras && window.reporteHorasExtras.length > 0
+                    ? `<button onclick="window.abrirModalHorasExtras()" class="ml-2 bg-orange-100 hover:bg-orange-200 text-orange-800 px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest border border-orange-300 transition cursor-pointer shadow-sm"><i class="fa-solid fa-business-time mr-1"></i> Ver Horas Extra (${window.reporteHorasExtras.length})</button>`
+                    : '';
+
+                document.getElementById('resumenVistaPrevia').innerHTML = `<span class="text-indigo-600">${datosListosParaExportar.length}</span> filas alineadas al S10 | <span class="text-emerald-600" id="totalHorasVisualResumen">${totalHorasGlobal}</span> horas totales ${btnFaltasHTML}${btnHeHistHTML}`;
                 
                 document.getElementById('moduloProyectoTareos')?.classList.add('hidden');
                 document.getElementById('vistaPreviaExportacion').classList.remove('hidden');
