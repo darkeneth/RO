@@ -16956,39 +16956,70 @@
                         </div>
                     </div>
 
-                    <!-- Resumen Ejecutivo Superior (4 KPIs Maestros) -->
-                    <div id="gridKpisMaestrosAvanceReal" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
+                    <!-- Resumen Ejecutivo Superior (3 KPIs Maestros) -->
+                    <div id="gridKpisMaestrosAvanceReal" class="grid grid-cols-1 sm:grid-cols-3 gap-5"></div>
 
-                    <!-- BLOQUE 1: KPIS DE PARTIDAS CRÍTICAS (NIVEL META VS. % EN ESE NIVEL) -->
-                    <div class="bg-white rounded-[28px] border border-slate-200/90 shadow-xs p-6 sm:p-7 space-y-5">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <!-- BLOQUE 1.5: RITMO DIARIO Y CUMPLIMIENTO SEMANAL (CIERRE DIARIO AUTOMÁTICO) -->
+                    <div class="bg-white rounded-[28px] border border-slate-200/90 shadow-xs p-5 sm:p-7 space-y-5">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
                             <div>
-                                <div class="flex items-center gap-2">
-                                    <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-                                        <i class="fa-solid fa-bullseye text-sm"></i>
+                                <div class="flex items-center gap-2.5">
+                                    <span class="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                                        <i class="fa-solid fa-chart-column text-sm"></i>
                                     </span>
-                                    <h2 class="text-xs font-black text-slate-900 uppercase tracking-[0.2em]">KPIs de Partidas Críticas (Evaluación por Nivel Meta)</h2>
+                                    <h2 class="text-xs font-black text-slate-900 uppercase tracking-[0.2em]">Ritmo Diario y Cumplimiento Semanal</h2>
                                 </div>
                                 <p class="text-xs text-slate-500 mt-1">
-                                    Asigna el nivel donde debería estar hoy cada partida crítica; el KPI evalúa automáticamente el % real de ese nivel y su brecha de pisos.
+                                    Cierre diario automático a medianoche: mide cuánto avanzó cada partida por día y detecta qué días quedaron bajo la meta.
                                 </p>
                             </div>
-                            <button type="button" onclick="window.abrirSelectorPartidaCriticaAvr()" class="bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black uppercase tracking-wider px-4 py-2.5 rounded-full shadow-xs transition cursor-pointer flex items-center gap-1.5 self-start sm:self-auto shrink-0">
-                                <i class="fa-solid fa-plus text-[10px]"></i> Evaluar Partida Crítica
-                            </button>
+
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-full px-3.5 py-1.5">
+                                    <span class="text-[10px] font-black text-slate-500 uppercase">Meta Diaria:</span>
+                                    <input type="number" step="0.1" min="0.1" max="50" id="inpMetaDiariaAvr" value="1.5" onchange="window.actualizarMetaDiariaAvr(this.value)" class="w-14 bg-white border border-slate-300 rounded-lg px-1.5 py-0.5 text-center font-mono font-black text-xs text-slate-900 outline-none">
+                                    <span class="text-[10px] font-black text-slate-500">%/día</span>
+                                </div>
+                                <select id="selSemanaRitmoDiarioAvr" onchange="window.cambiarSemanaRitmoDiarioAvr(this.value)" class="bg-slate-50 border border-slate-300 rounded-full px-4 py-2 text-xs font-black text-slate-800 outline-none focus:ring-2 focus:ring-sky-500 cursor-pointer"></select>
+                            </div>
                         </div>
 
-                        <div id="contenedorKpisCriticosAvanceReal" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+                        <!-- 3 KPIs de Ritmo Semanal -->
+                        <div id="gridKpisRitmoSemanalAvr" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+
+                        <!-- Gráfico Diario + Resumen de Días Bajo Meta -->
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                            <div class="lg:col-span-7 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 flex flex-col h-60">
+                                <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Avance Neto por Día (% Global del Tablero vs. Meta)</span>
+                                <div class="flex-1 relative w-full min-h-0">
+                                    <canvas id="chartRitmoDiarioAvr"></canvas>
+                                </div>
+                            </div>
+                            <div class="lg:col-span-5 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 flex flex-col justify-between">
+                                <div>
+                                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest block mb-2.5">Diagnóstico Diario de la Semana</span>
+                                    <div id="listaDiagnosticoDiasAvr" class="space-y-2 max-h-44 overflow-y-auto custom-scrollbar pr-1"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tabla Desglosada por Partida (Lunes a Sábado + Promedio Diario) -->
+                        <details class="group border border-slate-200 rounded-2xl overflow-hidden" open>
+                            <summary class="list-none cursor-pointer bg-slate-50 hover:bg-slate-100 px-4 py-3 flex items-center justify-between text-xs font-black uppercase tracking-wider text-slate-700">
+                                <span><i class="fa-solid fa-table-list text-sky-600 mr-2"></i> Avance Diario por Partida (Lunes a Sábado)</span>
+                                <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 group-open:rotate-180 transition-transform"></i>
+                            </summary>
+                            <div id="tablaRitmoPartidasSemanaAvr" class="overflow-x-auto custom-scrollbar"></div>
+                        </details>
                     </div>
 
                     <!-- BLOQUE 2: TARJETAS DE TABLEROS / MATRICES DE LA OBRA + AVANCE POR CONTRATISTA -->
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                        <div class="lg:col-span-8 space-y-4">
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                        <div class="lg:col-span-8 flex flex-col space-y-4">
                             <div class="flex items-center justify-between border-b border-slate-200/80 pb-3">
                                 <h2 class="text-xs font-black text-slate-800 uppercase tracking-[0.2em]">Tableros de Control por Niveles</h2>
-                                <span id="lblCantidadTablerosAvr" class="text-[11px] font-bold text-slate-400 uppercase">1 Tablero</span>
                             </div>
-                            <div id="gridTablerosLobbyAvanceReal" class="grid grid-cols-1 sm:grid-cols-2 gap-5"></div>
+                            <div id="gridTablerosLobbyAvanceReal" class="grid grid-cols-1 gap-5 flex-1"></div>
                         </div>
 
                         <div class="lg:col-span-4 bg-white rounded-[26px] border border-slate-200/90 shadow-xs p-6 space-y-4">
@@ -17021,8 +17052,11 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="btnToggleModoMovilAvr" onclick="window.toggleModoVistaMovilAvr()" class="bg-slate-900 text-white text-[10px] font-black uppercase tracking-[0.14em] px-4 py-2.5 rounded-full transition cursor-pointer flex items-center gap-1.5">
+                                <i class="fa-solid fa-mobile-screen-button text-emerald-400"></i> <span id="lblModoVistaAvr">Vista Celular</span>
+                            </button>
                             <button type="button" onclick="window.abrirModalConfigNivelesAvr()" class="bg-sky-50 hover:bg-sky-600 text-sky-800 hover:text-white border border-sky-200 text-[10px] font-black uppercase tracking-[0.14em] px-4 py-2.5 rounded-full transition cursor-pointer flex items-center gap-1.5">
-                                <i class="fa-solid fa-building-columns"></i> Configurar Niveles / Dptos
+                                <i class="fa-solid fa-building-columns"></i> Niveles / Dptos
                             </button>
                             <button type="button" onclick="window.exportarAvanceRealExcel()" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-black uppercase tracking-[0.14em] px-4 py-2.5 rounded-full transition cursor-pointer flex items-center gap-1.5">
                                 <i class="fa-solid fa-file-excel text-emerald-600"></i> Excel
@@ -17060,14 +17094,18 @@
                 <!-- ========================================================= -->
                 <div id="modalDetalleDptosAvr" class="hidden fixed inset-0 z-[95] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
                     <div class="bg-white rounded-[26px] w-full max-w-xl overflow-hidden shadow-2xl border border-slate-200 flex flex-col max-h-[90vh]">
-                        <div class="bg-slate-950 px-6 py-4 text-white flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <span id="lblModalDptoNivel" class="text-[10px] font-black uppercase tracking-[0.2em] text-sky-400 block">NIVEL</span>
-                                <h3 id="lblModalDptoPartida" class="text-sm sm:text-base font-black truncate">PARTIDA</h3>
+                        <div class="bg-slate-950 px-5 py-4 text-white flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <button type="button" onclick="window.navegarPisoDesdeModalDptoAvr(-1)" title="Piso anterior" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center shrink-0 cursor-pointer"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+                                <div class="min-w-0">
+                                    <span id="lblModalDptoNivel" class="text-[10px] font-black uppercase tracking-[0.18em] text-sky-400 block truncate">NIVEL</span>
+                                    <h3 id="lblModalDptoPartida" class="text-sm sm:text-base font-black truncate">PARTIDA</h3>
+                                </div>
+                                <button type="button" onclick="window.navegarPisoDesdeModalDptoAvr(1)" title="Piso siguiente" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center shrink-0 cursor-pointer"><i class="fa-solid fa-chevron-right text-xs"></i></button>
                             </div>
-                            <div class="flex items-center gap-3 shrink-0">
+                            <div class="flex items-center gap-2.5 shrink-0">
                                 <span id="badgePromedioPisoModalAvr" class="bg-sky-500/20 border border-sky-400/40 text-sky-300 font-mono font-black text-sm px-3 py-1 rounded-xl">0%</span>
-                                <button type="button" onclick="window.cerrarModalDetalleDptosAvr()" class="text-slate-400 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+                                <button type="button" onclick="window.cerrarModalDetalleDptosAvr()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-red-500/80 text-white flex items-center justify-center cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
                             </div>
                         </div>
 
@@ -17220,10 +17258,90 @@
                     tableroActivoId: '',
                     tableros: [],
                     kpisCriticos: [],
+                    historialDiario: {}, // { 'YYYY-MM-DD': { globalPct, tableros: { [tabId]: { globalPct, partidas: { [filaId]: promPct } } } } }
+                    metaDiariaPct: 1.5,
+                    semanaRitmoKey: '',
+                    modoVistaMovil: window.innerWidth < 768,
+                    nivelMovilActivoId: '',
                     modalCtx: null
                 };
                 window._unsubAvanceRealObra = null;
                 window._guardandoAvanceRealLocal = false;
+                window._chartRitmoDiarioAvrInst = null;
+
+                window.obtenerFechaHoyIsoAvr = function() {
+                    const d = new Date();
+                    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                };
+
+                window.construirSnapshotDiaActualAvr = function() {
+                    const st = window._avrState;
+                    let sumaGlobal = 0;
+                    let totalPartidas = 0;
+                    const tablerosSnap = {};
+
+                    (st.tableros || []).forEach(tb => {
+                        const niveles = tb.niveles || [];
+                        const partidasMap = {};
+                        let sumaTb = 0;
+                        let cantTb = 0;
+
+                        (tb.filas || []).forEach(f => {
+                            if (f.tipo !== 'PARTIDA') return;
+                            const prom = window.calcularPromedioFilaPartidaAvr(f, niveles);
+                            partidasMap[f.id] = prom;
+                            sumaTb += prom;
+                            cantTb++;
+                            sumaGlobal += prom;
+                            totalPartidas++;
+                        });
+
+                        tablerosSnap[tb.id] = {
+                            globalPct: cantTb > 0 ? Math.round((sumaTb / cantTb) * 100) / 100 : 0,
+                            partidas: partidasMap
+                        };
+                    });
+
+                    return {
+                        fecha: window.obtenerFechaHoyIsoAvr(),
+                        globalPct: totalPartidas > 0 ? Math.round((sumaGlobal / totalPartidas) * 100) / 100 : 0,
+                        tableros: tablerosSnap,
+                        cerradoEn: new Date().toISOString()
+                    };
+                };
+
+                // Consolida el cierre diario automático (incluyendo días pasados sin actividad como 0% neto)
+                window.sincronizarCierreDiarioAutomaticoAvr = function(registrarHoy = true) {
+                    const st = window._avrState;
+                    if (!st.historialDiario || typeof st.historialDiario !== 'object') st.historialDiario = {};
+
+                    const hoyIso = window.obtenerFechaHoyIsoAvr();
+                    const fechasOrdenadas = Object.keys(st.historialDiario).sort();
+
+                    // Rellenar días intermedios entre el último cierre registrado y ayer con el mismo acumulado (0% de avance neto)
+                    if (fechasOrdenadas.length > 0) {
+                        const ultimaFecha = fechasOrdenadas[fechasOrdenadas.length - 1];
+                        if (ultimaFecha < hoyIso) {
+                            const snapBase = st.historialDiario[ultimaFecha];
+                            let cursor = new Date(ultimaFecha + 'T12:00:00');
+                            const limite = new Date(hoyIso + 'T12:00:00');
+                            cursor.setDate(cursor.getDate() + 1);
+                            let guard = 0;
+                            while (cursor < limite && guard < 120) {
+                                const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+                                if (!st.historialDiario[iso]) {
+                                    st.historialDiario[iso] = JSON.parse(JSON.stringify({ ...snapBase, fecha: iso }));
+                                }
+                                cursor.setDate(cursor.getDate() + 1);
+                                guard++;
+                            }
+                        }
+                    }
+
+                    if (registrarHoy || !st.historialDiario[hoyIso]) {
+                        st.historialDiario[hoyIso] = window.construirSnapshotDiaActualAvr();
+                    }
+                };
 
                 window.generarListaDptosPorDefectoAvr = function(etiquetaNivel, cantDptos, idxOrden) {
                     const n = Math.max(1, Math.min(40, parseInt(cantDptos, 10) || 6));
@@ -17363,22 +17481,33 @@
                     if (Array.isArray(data.kpisCriticos)) {
                         st.kpisCriticos = data.kpisCriticos;
                     }
+                    if (data.historialDiario && typeof data.historialDiario === 'object') {
+                        st.historialDiario = data.historialDiario;
+                    }
+                    if (typeof data.metaDiariaPct === 'number' && data.metaDiariaPct > 0) {
+                        st.metaDiariaPct = data.metaDiariaPct;
+                    }
                     if (data.tableroActivoId && st.tableros.some(t => t.id === data.tableroActivoId)) {
                         st.tableroActivoId = data.tableroActivoId;
                     } else if (st.tableros.length > 0 && !st.tableroActivoId) {
                         st.tableroActivoId = st.tableros[0].id;
                     }
+                    window.sincronizarCierreDiarioAutomaticoAvr(false);
                 };
 
                 window.guardarEstadoAvanceRealNube = async function(silencioso = true) {
                     const st = window._avrState;
                     if (!st.proyecto) return;
 
+                    window.sincronizarCierreDiarioAutomaticoAvr(true);
+
                     const payload = {
                         proyecto: st.proyecto,
                         tableroActivoId: st.tableroActivoId,
                         tableros: st.tableros || [],
                         kpisCriticos: st.kpisCriticos || [],
+                        historialDiario: st.historialDiario || {},
+                        metaDiariaPct: Number(st.metaDiariaPct) || 1.5,
                         actualizadoEn: new Date().toISOString()
                     };
 
@@ -17573,32 +17702,33 @@
 
                     const kpisEnMeta = kpisEvaluados.filter(x => x.estado === 'CUMPLIDO').length;
 
+                    // 1. Render 3 KPIs Maestros superiores (compactos)
                     const gridMaestros = document.getElementById('gridKpisMaestrosAvanceReal');
                     if (gridMaestros) {
                         gridMaestros.innerHTML = `
-                            <div class="bg-white p-5 rounded-[24px] border border-slate-200/90 shadow-xs relative overflow-hidden">
+                            <div class="bg-white px-4 py-3.5 rounded-2xl border border-slate-200/90 shadow-2xs relative overflow-hidden flex items-center justify-between gap-3">
                                 <div class="absolute top-0 left-0 w-1.5 h-full bg-emerald-500"></div>
-                                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Avance Promedio Real</span>
-                                <span class="text-3xl sm:text-4xl font-black text-slate-900 mt-1 block">${avanceObraPct}%</span>
-                                <span class="text-[11px] font-bold text-slate-500 mt-1 block">${totalPartidas100} de ${totalPartidasObra} partidas al 100%</span>
+                                <div class="pl-1">
+                                    <span class="text-[9.5px] font-black text-slate-400 uppercase tracking-widest block">Avance Promedio Real</span>
+                                    <span class="text-[11px] font-semibold text-slate-500 block mt-0.5">${totalPartidas100} de ${totalPartidasObra} partidas al 100%</span>
+                                </div>
+                                <span class="text-2xl sm:text-3xl font-black text-slate-900 font-mono shrink-0">${avanceObraPct}%</span>
                             </div>
-                            <div class="bg-white p-5 rounded-[24px] border border-slate-200/90 shadow-xs relative overflow-hidden">
-                                <div class="absolute top-0 left-0 w-1.5 h-full bg-rose-500"></div>
-                                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Partidas Críticas en Meta</span>
-                                <span class="text-3xl sm:text-4xl font-black ${kpisEvaluados.length > 0 && kpisEnMeta === kpisEvaluados.length ? 'text-emerald-600' : 'text-rose-600'} mt-1 block">${kpisEnMeta} / ${kpisEvaluados.length}</span>
-                                <span class="text-[11px] font-bold text-slate-500 mt-1 block">Según nivel meta asignado</span>
-                            </div>
-                            <div class="bg-white p-5 rounded-[24px] border border-slate-200/90 shadow-xs relative overflow-hidden">
+                            <div class="bg-white px-4 py-3.5 rounded-2xl border border-slate-200/90 shadow-2xs relative overflow-hidden flex items-center justify-between gap-3">
                                 <div class="absolute top-0 left-0 w-1.5 h-full bg-sky-500"></div>
-                                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Niveles Controlados</span>
-                                <span class="text-3xl sm:text-4xl font-black text-slate-900 mt-1 block">${tableros[0]?.niveles?.length || 0}</span>
-                                <span class="text-[11px] font-bold text-slate-500 mt-1 block">${tableros[0]?.niveles?.[0]?.dptos?.length || 0} dptos base por piso</span>
+                                <div class="pl-1">
+                                    <span class="text-[9.5px] font-black text-slate-400 uppercase tracking-widest block">Niveles Controlados</span>
+                                    <span class="text-[11px] font-semibold text-slate-500 block mt-0.5">${tableros[0]?.niveles?.[0]?.dptos?.length || 0} dptos base por piso</span>
+                                </div>
+                                <span class="text-2xl sm:text-3xl font-black text-slate-900 font-mono shrink-0">${tableros[0]?.niveles?.length || 0}</span>
                             </div>
-                            <div class="bg-white p-5 rounded-[24px] border border-slate-200/90 shadow-xs relative overflow-hidden">
+                            <div class="bg-white px-4 py-3.5 rounded-2xl border border-slate-200/90 shadow-2xs relative overflow-hidden flex items-center justify-between gap-3">
                                 <div class="absolute top-0 left-0 w-1.5 h-full bg-indigo-500"></div>
-                                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Contratistas Activos</span>
-                                <span class="text-3xl sm:text-4xl font-black text-slate-900 mt-1 block">${Object.keys(contratistasMap).length}</span>
-                                <span class="text-[11px] font-bold text-slate-500 mt-1 block">Con partidas en seguimiento</span>
+                                <div class="pl-1">
+                                    <span class="text-[9.5px] font-black text-slate-400 uppercase tracking-widest block">Contratistas Activos</span>
+                                    <span class="text-[11px] font-semibold text-slate-500 block mt-0.5">Con partidas en seguimiento</span>
+                                </div>
+                                <span class="text-2xl sm:text-3xl font-black text-slate-900 font-mono shrink-0">${Object.keys(contratistasMap).length}</span>
                             </div>
                         `;
                     }
@@ -17677,11 +17807,12 @@
                         }
                     }
 
-                    const lblCantTab = document.getElementById('lblCantidadTablerosAvr');
-                    if (lblCantTab) lblCantTab.textContent = `${tableros.length} ${tableros.length === 1 ? 'Tablero' : 'Tableros'}`;
-
+                    // 3. Render Tarjetas de Tableros (llena todo el espacio si hay 1 tablero, 2 cols si hay varios)
                     const gridTab = document.getElementById('gridTablerosLobbyAvanceReal');
                     if (gridTab) {
+                        gridTab.className = tableros.length > 1
+                            ? 'grid grid-cols-1 sm:grid-cols-2 gap-5 flex-1'
+                            : 'grid grid-cols-1 gap-5 flex-1';
                         gridTab.innerHTML = tableros.map(tb => {
                             const m = window.calcularMetricasTableroAvr(tb);
                             return `
@@ -17739,6 +17870,226 @@
                             `).join('');
                         }
                     }
+
+                    window.renderizarRitmoDiarioSemanalAvr();
+                };
+
+                window.actualizarMetaDiariaAvr = async function(val) {
+                    const num = Math.max(0.1, Math.min(50, parseFloat(val) || 1.5));
+                    window._avrState.metaDiariaPct = num;
+                    window.renderizarRitmoDiarioSemanalAvr();
+                    await window.guardarEstadoAvanceRealNube(true);
+                };
+
+                window.cambiarSemanaRitmoDiarioAvr = function(semKey) {
+                    window._avrState.semanaRitmoKey = semKey;
+                    window.renderizarRitmoDiarioSemanalAvr();
+                };
+
+                window.renderizarRitmoDiarioSemanalAvr = function() {
+                    const st = window._avrState;
+                    window.sincronizarCierreDiarioAutomaticoAvr(false);
+
+                    const inpMeta = document.getElementById('inpMetaDiariaAvr');
+                    if (inpMeta) inpMeta.value = st.metaDiariaPct || 1.5;
+
+                    const hoyIso = window.obtenerFechaHoyIsoAvr();
+                    const semHoy = typeof window.calcularInfoSemanaDesdeFecha === 'function'
+                        ? window.calcularInfoSemanaDesdeFecha(hoyIso)
+                        : { semanaKey: 'SEM_ACTUAL', labelSemana: 'Semana Actual' };
+
+                    const mapaSemanas = new Map();
+                    mapaSemanas.set(semHoy.semanaKey, semHoy.labelSemana);
+                    Object.keys(st.historialDiario || {}).forEach(fIso => {
+                        if (typeof window.calcularInfoSemanaDesdeFecha === 'function') {
+                            const inf = window.calcularInfoSemanaDesdeFecha(fIso);
+                            mapaSemanas.set(inf.semanaKey, inf.labelSemana);
+                        }
+                    });
+
+                    const semanasOrd = Array.from(mapaSemanas.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+                    if (!st.semanaRitmoKey || !mapaSemanas.has(st.semanaRitmoKey)) {
+                        st.semanaRitmoKey = semanasOrd[0][0];
+                    }
+
+                    const selSem = document.getElementById('selSemanaRitmoDiarioAvr');
+                    if (selSem) {
+                        selSem.innerHTML = semanasOrd.map(([k, lbl]) => `<option value="${window.escHtml(k)}" ${k === st.semanaRitmoKey ? 'selected' : ''}>${window.escHtml(lbl)}</option>`).join('');
+                    }
+
+                    // Calcular las 7 fechas (Lunes a Domingo) de la semana elegida
+                    const todasFechas = Object.keys(st.historialDiario || {}).sort();
+                    let fechaRef = hoyIso;
+                    for (const fIso of todasFechas) {
+                        if (typeof window.calcularInfoSemanaDesdeFecha === 'function' && window.calcularInfoSemanaDesdeFecha(fIso).semanaKey === st.semanaRitmoKey) {
+                            fechaRef = fIso;
+                            break;
+                        }
+                    }
+                    const refDt = new Date(fechaRef + 'T12:00:00');
+                    const dow = refDt.getDay() || 7;
+                    const lunes = new Date(refDt);
+                    lunes.setDate(refDt.getDate() - (dow - 1));
+
+                    const nombresDias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+                    const diasSemana = [];
+                    for (let i = 0; i < 6; i++) {
+                        const dt = new Date(lunes);
+                        dt.setDate(lunes.getDate() + i);
+                        const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                        const prevDt = new Date(dt);
+                        // Si es Lunes, compara contra el cierre del Sábado anterior (2 días atrás) para no contar Domingo
+                        prevDt.setDate(dt.getDate() - (i === 0 ? 2 : 1));
+                        const prevIso = `${prevDt.getFullYear()}-${String(prevDt.getMonth() + 1).padStart(2, '0')}-${String(prevDt.getDate()).padStart(2, '0')}`;
+                        diasSemana.push({
+                            idx: i,
+                            nombre: nombresDias[i],
+                            corto: `${dt.getDate()}/${dt.getMonth() + 1}`,
+                            iso,
+                            prevIso,
+                            esDomingo: false,
+                            esFuturo: iso > hoyIso
+                        });
+                    }
+
+                    const metaDiaria = Number(st.metaDiariaPct) || 1.5;
+                    const deltasGlobales = diasSemana.map(d => {
+                        if (d.esFuturo) return null;
+                        const snapHoy = st.historialDiario[d.iso];
+                        if (!snapHoy) return 0;
+                        const snapPrev = st.historialDiario[d.prevIso];
+                        const baseVal = snapPrev ? (Number(snapPrev.globalPct) || 0) : 0;
+                        return Math.max(0, Math.round(((Number(snapHoy.globalPct) || 0) - baseVal) * 100) / 100);
+                    });
+
+                    const diasLaborablesTranscurridos = diasSemana.filter(d => !d.esFuturo);
+                    const totalAvanceSemana = Math.round(deltasGlobales.reduce((acc, v) => acc + (v || 0), 0) * 100) / 100;
+                    const promDiarioReal = diasLaborablesTranscurridos.length > 0
+                        ? Math.round((totalAvanceSemana / diasLaborablesTranscurridos.length) * 100) / 100
+                        : 0;
+                    const diasBajoMeta = diasLaborablesTranscurridos.filter(d => (deltasGlobales[d.idx] || 0) < metaDiaria);
+
+                    // 1. KPIs de Ritmo Semanal
+                    const gridRitmo = document.getElementById('gridKpisRitmoSemanalAvr');
+                    if (gridRitmo) {
+                        gridRitmo.innerHTML = `
+                            <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80">
+                                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Avance Neto de la Semana</span>
+                                <span class="text-2xl sm:text-3xl font-black text-emerald-600 font-mono mt-1 block">+${totalAvanceSemana.toFixed(2)}%</span>
+                                <span class="text-[11px] font-semibold text-slate-500 block mt-0.5">Acumulado de Lunes a Sábado</span>
+                            </div>
+                            <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80">
+                                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Promedio Diario Real (L–S)</span>
+                                <div class="flex items-baseline gap-2 mt-1">
+                                    <span class="text-2xl sm:text-3xl font-black font-mono ${promDiarioReal >= metaDiaria ? 'text-emerald-600' : 'text-amber-600'}">+${promDiarioReal.toFixed(2)}%</span>
+                                    <span class="text-xs font-bold text-slate-400">/ meta ${metaDiaria}%</span>
+                                </div>
+                                <span class="text-[11px] font-semibold ${promDiarioReal >= metaDiaria ? 'text-emerald-700' : 'text-amber-700'} block mt-0.5">${promDiarioReal >= metaDiaria ? '✓ Ritmo semanal en meta' : 'Por debajo del ritmo objetivo'}</span>
+                            </div>
+                            <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80">
+                                <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest block">Días Bajo Meta (L–S)</span>
+                                <span class="text-2xl sm:text-3xl font-black font-mono ${diasBajoMeta.length === 0 ? 'text-emerald-600' : 'text-rose-600'} mt-1 block">${diasBajoMeta.length} / ${diasLaborablesTranscurridos.length}</span>
+                                <span class="text-[11px] font-semibold text-slate-500 block mt-0.5 truncate">${diasBajoMeta.length > 0 ? diasBajoMeta.map(x => x.nombre).join(', ') : 'Todos los días cumplieron meta'}</span>
+                            </div>
+                        `;
+                    }
+
+                    // 2. Lista Diagnóstico por Día
+                    const diagEl = document.getElementById('listaDiagnosticoDiasAvr');
+                    if (diagEl) {
+                        diagEl.innerHTML = diasSemana.map(d => {
+                            if (d.esFuturo) {
+                                return `<div class="flex items-center justify-between text-xs px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-400"><span>${d.nombre} (${d.corto})</span><span class="font-mono text-[10px]">Pendiente</span></div>`;
+                            }
+                            const val = deltasGlobales[d.idx] || 0;
+                            const cumplio = d.esDomingo || val >= metaDiaria;
+                            return `
+                                <div class="flex items-center justify-between text-xs px-3 py-1.5 rounded-xl bg-white border ${cumplio ? 'border-emerald-200' : 'border-rose-200'}">
+                                    <span class="font-bold text-slate-800">${d.nombre} <span class="text-[10px] font-normal text-slate-400">(${d.corto})</span></span>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono font-black ${cumplio ? 'text-emerald-700' : 'text-rose-600'}">+${val.toFixed(2)}%</span>
+                                        <span class="text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${d.esDomingo ? 'bg-slate-100 text-slate-500' : (cumplio ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700')}">${d.esDomingo ? 'Dom' : (cumplio ? 'OK' : 'Bajo Meta')}</span>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('');
+                    }
+
+                    // 3. Gráfico Chart.js de Barras Diarias + Línea Meta
+                    const ctxR = document.getElementById('chartRitmoDiarioAvr')?.getContext('2d');
+                    if (ctxR && typeof Chart !== 'undefined') {
+                        const dataBarras = deltasGlobales.map(v => v === null ? 0 : v);
+                        const colores = diasSemana.map(d => {
+                            if (d.esFuturo) return '#e2e8f0';
+                            if (d.esDomingo) return '#94a3b8';
+                            return (deltasGlobales[d.idx] || 0) >= metaDiaria ? '#10b981' : '#f43f5e';
+                        });
+
+                        if (window._chartRitmoDiarioAvrInst) window._chartRitmoDiarioAvrInst.destroy();
+                        window._chartRitmoDiarioAvrInst = new Chart(ctxR, {
+                            type: 'bar',
+                            data: {
+                                labels: diasSemana.map(d => `${d.nombre.slice(0, 3)} ${d.corto}`),
+                                datasets: [
+                                    { label: 'Avance Diario (%)', data: dataBarras, backgroundColor: colores, borderRadius: 6 },
+                                    { label: `Meta Diaria (${metaDiaria}%)`, data: diasSemana.map(() => metaDiaria), type: 'line', borderColor: '#0284c7', borderDash: [5, 5], borderWidth: 2, pointRadius: 0 }
+                                ]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10, weight: 'bold' } } } },
+                                scales: { y: { beginAtZero: true, ticks: { callback: v => v + '%', font: { size: 10 } } }, x: { ticks: { font: { size: 10, weight: 'bold' } } } }
+                            }
+                        });
+                    }
+
+                    // 4. Tabla Semanal por Partida (L a D + Promedio Diario)
+                    const tblPartEl = document.getElementById('tablaRitmoPartidasSemanaAvr');
+                    const tbActivo = window.obtenerTableroActivoObjAvr();
+                    if (tblPartEl && tbActivo) {
+                        const partidas = (tbActivo.filas || []).filter(f => f.tipo === 'PARTIDA');
+                        const rowsHtml = partidas.map(p => {
+                            const deltasPartida = diasSemana.map(d => {
+                                if (d.esFuturo) return null;
+                                const sHoy = st.historialDiario[d.iso]?.tableros?.[tbActivo.id]?.partidas?.[p.id];
+                                if (sHoy === undefined) return 0;
+                                const sPrev = st.historialDiario[d.prevIso]?.tableros?.[tbActivo.id]?.partidas?.[p.id] ?? 0;
+                                return Math.max(0, Math.round((sHoy - sPrev) * 10) / 10);
+                            });
+                            const totPartSem = Math.round(deltasPartida.reduce((a, b) => a + (b || 0), 0) * 10) / 10;
+                            const promDiaPart = diasLaborablesTranscurridos.length > 0
+                                ? Math.round((totPartSem / diasLaborablesTranscurridos.length) * 10) / 10
+                                : 0;
+
+                            return `
+                                <tr class="border-b border-slate-100 hover:bg-slate-50 text-xs">
+                                    <td class="p-2.5 font-bold text-slate-800 sticky left-0 bg-white">${window.escHtml(p.nombre)}</td>
+                                    ${diasSemana.map(d => {
+                                        const v = deltasPartida[d.idx];
+                                        if (v === null) return `<td class="p-2 text-center text-slate-300 font-mono">-</td>`;
+                                        return `<td class="p-2 text-center font-mono ${v > 0 ? 'font-black text-emerald-700 bg-emerald-50/50' : 'text-slate-400'}">${v > 0 ? '+' + v + '%' : '0%'}</td>`;
+                                    }).join('')}
+                                    <td class="p-2 text-center font-mono font-black text-sky-700 bg-sky-50/50">+${promDiaPart}%</td>
+                                    <td class="p-2 text-center font-mono font-black text-slate-900 bg-slate-100">+${totPartSem}%</td>
+                                </tr>
+                            `;
+                        }).join('');
+
+                        tblPartEl.innerHTML = `
+                            <table class="w-full border-collapse text-left">
+                                <thead class="bg-slate-900 text-white text-[10px] uppercase tracking-wider">
+                                    <tr>
+                                        <th class="p-2.5 sticky left-0 bg-slate-900 min-w-[200px]">Partida</th>
+                                        ${diasSemana.map(d => `<th class="p-2 text-center ${d.esDomingo ? 'bg-slate-700' : ''}">${d.nombre.slice(0, 3)}<br><span class="text-[8.5px] font-normal text-slate-300">${d.corto}</span></th>`).join('')}
+                                        <th class="p-2 text-center bg-sky-900 text-sky-200">Prom/Día</th>
+                                        <th class="p-2 text-center bg-emerald-900 text-emerald-200">Total Sem</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rowsHtml || '<tr><td colspan="10" class="p-6 text-center text-xs text-slate-400 italic">Sin partidas registradas.</td></tr>'}</tbody>
+                            </table>
+                        `;
+                    }
                 };
 
                 window.obtenerTableroActivoObjAvr = function() {
@@ -17776,6 +18127,26 @@
                     window.renderizarTablaMatrizAvr();
                 };
 
+                window.toggleModoVistaMovilAvr = function() {
+                    window._avrState.modoVistaMovil = !window._avrState.modoVistaMovil;
+                    window.renderizarTablaMatrizAvr();
+                };
+
+                window.cambiarNivelMovilActivoAvr = function(nivelId) {
+                    window._avrState.nivelMovilActivoId = nivelId;
+                    window.renderizarTablaMatrizAvr();
+                };
+
+                window.moverNivelMovilAvr = function(delta) {
+                    const tb = window.obtenerTableroActivoObjAvr();
+                    const niveles = tb?.niveles || [];
+                    if (niveles.length === 0) return;
+                    const idx = niveles.findIndex(n => n.id === window._avrState.nivelMovilActivoId);
+                    const nextIdx = Math.max(0, Math.min(niveles.length - 1, (idx === -1 ? 0 : idx) + delta));
+                    window._avrState.nivelMovilActivoId = niveles[nextIdx].id;
+                    window.renderizarTablaMatrizAvr();
+                };
+
                 window.renderizarTablaMatrizAvr = function() {
                     const cont = document.getElementById('contenedorTablaMatrizAvr');
                     const tb = window.obtenerTableroActivoObjAvr();
@@ -17785,6 +18156,73 @@
                     const filas = tb.filas || [];
                     const q = (document.getElementById('buscadorPartidaMatrizAvr')?.value || '').toLowerCase().trim();
                     const combinarContratista = Boolean(document.getElementById('chkAgruparContratistaAvr')?.checked) && !q;
+
+                    const lblModo = document.getElementById('lblModoVistaAvr');
+                    if (lblModo) lblModo.textContent = window._avrState.modoVistaMovil ? 'Vista Tabla Excel' : 'Vista Celular';
+
+                    // VISTA CELULAR TÁCTIL (1 PISO A LA VEZ CON TARJETAS GRANDES PARA OBRA)
+                    if (window._avrState.modoVistaMovil && niveles.length > 0) {
+                        if (!window._avrState.nivelMovilActivoId || !niveles.some(n => n.id === window._avrState.nivelMovilActivoId)) {
+                            window._avrState.nivelMovilActivoId = niveles[0].id;
+                        }
+                        const idxNiv = niveles.findIndex(n => n.id === window._avrState.nivelMovilActivoId);
+                        const nivAct = niveles[idxNiv];
+
+                        let secCol = false, grpCol = false;
+                        const cardsHtml = [];
+                        filas.forEach(f => {
+                            if (f.tipo === 'SECCION') {
+                                secCol = Boolean(f.colapsado);
+                                grpCol = false;
+                                if (!q) {
+                                    const cSec = /^#[0-9A-Fa-f]{6}$/.test(f.color || '') ? f.color : '#b80000';
+                                    cardsHtml.push(`<div style="background-color:${cSec};" class="text-white px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-between"><span>${window.escHtml(f.nombre)}</span></div>`);
+                                }
+                                return;
+                            }
+                            if (secCol && !q) return;
+                            if (f.tipo === 'GRUPO') {
+                                grpCol = Boolean(f.colapsado);
+                                if (!q) cardsHtml.push(`<div class="bg-slate-200 text-slate-900 px-3.5 py-1.5 rounded-xl font-black text-xs uppercase">${window.escHtml(f.nombre)}</div>`);
+                                return;
+                            }
+                            if (grpCol && !q) return;
+                            if (q && !`${f.nombre || ''} ${f.contratista || ''}`.toLowerCase().includes(q)) return;
+
+                            const ev = window.calcularPorcentajeCeldaAvr(f, nivAct);
+                            const promTot = window.calcularPromedioFilaPartidaAvr(f, niveles);
+                            const badgePct = !ev.aplica
+                                ? '<span class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-400 font-black text-xs">N/A</span>'
+                                : `<span class="px-4 py-2 rounded-xl font-mono font-black text-base ${ev.pct >= 100 ? 'bg-emerald-500 text-white' : (ev.pct > 0 ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-700')}">${ev.pct}%</span>`;
+
+                            cardsHtml.push(`
+                                <div onclick="window.abrirModalDetalleDptosAvr('${window.escJsAttr(f.id)}', '${window.escJsAttr(nivAct.id)}')" class="bg-white border border-slate-200 hover:border-sky-400 rounded-2xl p-4 shadow-2xs flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] transition">
+                                    <div class="min-w-0">
+                                        <span class="font-black text-sm text-slate-900 block leading-snug">${window.escHtml(f.nombre)}</span>
+                                        <span class="text-[11px] font-bold text-slate-400 block mt-0.5">${window.escHtml(f.contratista || 'Sin contratista')} • Edificio: <strong class="text-slate-600">${promTot}%</strong></span>
+                                    </div>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        ${badgePct}
+                                        <i class="fa-solid fa-chevron-right text-slate-300 text-xs"></i>
+                                    </div>
+                                </div>
+                            `);
+                        });
+
+                        cont.innerHTML = `
+                            <div class="p-4 bg-slate-50 space-y-3">
+                                <div class="sticky top-0 z-20 bg-slate-900 text-white p-3 rounded-2xl flex items-center justify-between gap-2 shadow-md">
+                                    <button type="button" onclick="window.moverNivelMovilAvr(-1)" class="w-10 h-10 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"><i class="fa-solid fa-chevron-left"></i></button>
+                                    <select onchange="window.cambiarNivelMovilActivoAvr(this.value)" class="bg-slate-800 border border-white/20 rounded-xl px-3 py-2 text-sm font-black text-center uppercase text-amber-300 outline-none flex-1">
+                                        ${niveles.map(nv => `<option value="${window.escHtml(nv.id)}" ${nv.id === nivAct.id ? 'selected' : ''}>${window.escHtml(nv.nombre)} (${(nv.dptos || []).length} dptos)</option>`).join('')}
+                                    </select>
+                                    <button type="button" onclick="window.moverNivelMovilAvr(1)" class="w-10 h-10 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer"><i class="fa-solid fa-chevron-right"></i></button>
+                                </div>
+                                <div class="space-y-2.5">${cardsHtml.join('') || '<p class="text-center text-xs text-slate-400 py-8">Sin partidas para mostrar.</p>'}</div>
+                            </div>
+                        `;
+                        return;
+                    }
 
                     const met = window.calcularMetricasTableroAvr(tb);
                     const subEl = document.getElementById('subtituloResumenMatrizAvr');
@@ -18230,6 +18668,18 @@
 
                     window.renderizarInputsModalDptosAvr();
                     document.getElementById('modalDetalleDptosAvr')?.classList.remove('hidden');
+                };
+
+                window.navegarPisoDesdeModalDptoAvr = function(delta) {
+                    const ctx = window._avrState.modalCtx;
+                    const tb = window.obtenerTableroActivoObjAvr();
+                    if (!ctx || !tb?.niveles?.length) return;
+                    const idx = tb.niveles.findIndex(n => n.id === ctx.nivelId);
+                    if (idx === -1) return;
+                    const nextIdx = Math.max(0, Math.min(tb.niveles.length - 1, idx + delta));
+                    if (nextIdx === idx) return;
+                    window._avrState.nivelMovilActivoId = tb.niveles[nextIdx].id;
+                    window.abrirModalDetalleDptosAvr(ctx.filaId, tb.niveles[nextIdx].id);
                 };
 
                 window.renderizarInputsModalDptosAvr = function() {
